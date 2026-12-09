@@ -5,7 +5,10 @@ import com.group3.nonthaburi.population.model.PaginationView;
 import com.group3.nonthaburi.population.model.PopulationFilter;
 import com.group3.nonthaburi.population.service.PopulationDataProvider;
 import com.group3.nonthaburi.population.service.PopulationService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -24,11 +28,21 @@ import java.util.List;
 public class PopulationController {
     private static final List<Integer> PAGE_LIMITS = List.of(20, 50, 100);
     private static final List<String> SEX_OPTIONS = List.of(PopulationFilter.ALL, "ชาย", "หญิง");
+    private static final String DEMO_MODE_MESSAGE = "โหมดเดโม: ปิดการแก้ไขข้อมูล";
 
     private final PopulationService populationService;
+    private final boolean demoMode;
+
+    @Autowired
+    public PopulationController(
+            PopulationService populationService,
+            @Value("${app.demo-mode:false}") boolean demoMode) {
+        this.populationService = populationService;
+        this.demoMode = demoMode;
+    }
 
     public PopulationController(PopulationService populationService) {
-        this.populationService = populationService;
+        this(populationService, false);
     }
 
     @GetMapping("/")
@@ -56,7 +70,12 @@ public class PopulationController {
             @RequestParam(required = false) String limit,
             @RequestParam(defaultValue = "1") String page,
             RedirectAttributes redirectAttributes) {
-        PopulationDataProvider.LoadResult result = populationService.reload();
+        PopulationDataProvider.LoadResult result;
+        if (demoMode) {
+            result = populationService.reloadIfFailed().orElseThrow(this::demoModeForbidden);
+        } else {
+            result = populationService.reload();
+        }
         if (result.usedSampleData()) {
             redirectAttributes.addFlashAttribute("warning", "โหลดข้อมูล API ไม่สำเร็จ จึงแสดงข้อมูลตัวอย่าง");
         } else {
@@ -76,6 +95,7 @@ public class PopulationController {
             @RequestParam(required = false) String limit,
             @RequestParam(defaultValue = "1") String page,
             RedirectAttributes redirectAttributes) {
+        ensureWritable();
         populationService.clear();
         redirectAttributes.addFlashAttribute("success", "เคลียร์ข้อมูลเรียบร้อยแล้ว");
         return redirect(new PopulationFilter(q, year, district, area, sex, parseLimit(limit)), page);
@@ -98,6 +118,7 @@ public class PopulationController {
             @RequestParam(name = "filterLimit", required = false) String filterLimit,
             @RequestParam(name = "filterPage", defaultValue = "1") String filterPage,
             RedirectAttributes redirectAttributes) {
+        ensureWritable();
         try {
             populationService.add(year, province, area, district, age, sex, Long.parseLong(count.trim()));
             redirectAttributes.addFlashAttribute("success", "เพิ่มข้อมูลสำเร็จ");
@@ -119,6 +140,7 @@ public class PopulationController {
             @RequestParam(name = "filterLimit", required = false) String limit,
             @RequestParam(name = "filterPage", defaultValue = "1") String page,
             RedirectAttributes redirectAttributes) {
+        ensureWritable();
         if (populationService.delete(id)) {
             redirectAttributes.addFlashAttribute("success", "ลบข้อมูลเรียบร้อยแล้ว");
         } else {
@@ -156,12 +178,25 @@ public class PopulationController {
         model.addAttribute("endRow", pagination.endRow());
         model.addAttribute("pageNumbers", pagination.pageItems());
         model.addAttribute("filter", filter);
+        model.addAttribute("demoMode", demoMode);
+        model.addAttribute("loadFailed",
+                populationService.loadStatus().state() == PopulationService.LoadState.FAILED);
         model.addAttribute("sourceUrl", populationService.sourceApiUrl());
         model.addAttribute("years", populationService.years());
         model.addAttribute("districts", populationService.districts());
         model.addAttribute("areas", populationService.areas(filter.district()));
         model.addAttribute("sexOptions", SEX_OPTIONS);
         model.addAttribute("pageLimits", PAGE_LIMITS);
+    }
+
+    private void ensureWritable() {
+        if (demoMode) {
+            throw demoModeForbidden();
+        }
+    }
+
+    private ResponseStatusException demoModeForbidden() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, DEMO_MODE_MESSAGE);
     }
 
     private String redirect(PopulationFilter filter, String requestedPage) {

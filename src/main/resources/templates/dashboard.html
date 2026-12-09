@@ -10,7 +10,7 @@
 <header class="topbar">
     <a class="brand" th:href="@{/}">ข้อมูลประชากรจังหวัดนนทบุรี</a>
     <div class="top-actions">
-        <form method="post" th:action="@{/reload}">
+        <form method="post" th:action="@{/reload}" th:if="${!demoMode or loadFailed}">
             <input type="hidden" name="q" th:value="${filter.query}">
             <input type="hidden" name="year" th:value="${filter.year}">
             <input type="hidden" name="district" th:value="${filter.district}">
@@ -18,9 +18,10 @@
             <input type="hidden" name="sex" th:value="${filter.sex}">
             <input type="hidden" name="limit" th:value="${filter.limit}">
             <input type="hidden" name="page" th:value="${page}">
-            <button class="button button-primary" type="submit">รีโหลดข้อมูล</button>
+            <button class="button button-primary" type="submit"
+                    th:text="${demoMode} ? 'ลองโหลดใหม่' : 'รีโหลดข้อมูล'">รีโหลดข้อมูล</button>
         </form>
-        <form method="post" th:action="@{/clear}"
+        <form method="post" th:action="@{/clear}" th:unless="${demoMode}"
               onsubmit="return confirm('ต้องการเคลียร์ข้อมูลทั้งหมดใช่หรือไม่?');">
             <input type="hidden" name="q" th:value="${filter.query}">
             <input type="hidden" name="year" th:value="${filter.year}">
@@ -33,6 +34,10 @@
         </form>
     </div>
 </header>
+
+<div class="demo-banner notice notice-info" th:if="${demoMode}">
+    โหมดเดโม (อ่านอย่างเดียว) ข้อมูลจากชุดข้อมูลเปิดของภาครัฐ
+</div>
 
 <main class="layout">
     <aside class="district-panel card">
@@ -200,7 +205,7 @@
                     ส่งออก CSV
                 </a>
             </div>
-            <form class="add-form" method="post" th:action="@{/records}">
+            <form class="add-form" method="post" th:action="@{/records}" th:unless="${demoMode}">
                 <input type="hidden" name="filterQuery" th:value="${filter.query}">
                 <input type="hidden" name="filterYear" th:value="${filter.year}">
                 <input type="hidden" name="filterDistrict" th:value="${filter.district}">
@@ -220,7 +225,10 @@
             <div class="table-scroll">
                 <table>
                     <thead>
-                    <tr><th>#</th><th>ปี</th><th>จังหวัด</th><th>อำเภอ</th><th>พื้นที่</th><th>อายุ</th><th>เพศ</th><th>จำนวน (คน)</th><th>จัดการ</th></tr>
+                    <tr>
+                        <th>#</th><th>ปี</th><th>จังหวัด</th><th>อำเภอ</th><th>พื้นที่</th><th>อายุ</th><th>เพศ</th>
+                        <th>จำนวน (คน)</th><th th:unless="${demoMode}">จัดการ</th>
+                    </tr>
                     </thead>
                     <tbody>
                     <tr th:each="record, status : ${dashboard.displayedRecords}">
@@ -232,7 +240,7 @@
                         <td th:text="${record.age}">อายุ</td>
                         <td th:text="${record.sex}" th:class="${record.sex == 'ชาย' ? 'male' : 'female'}">เพศ</td>
                         <td th:text="${#numbers.formatInteger(record.count, 1, 'COMMA')}">0</td>
-                        <td>
+                        <td th:unless="${demoMode}">
                             <form method="post" th:action="@{/records/{id}/delete(id=${record.id})}"
                                   onsubmit="return confirm('ต้องการลบรายการนี้ใช่หรือไม่?');">
                                 <input type="hidden" name="filterQuery" th:value="${filter.query}">
@@ -247,7 +255,7 @@
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(dashboard.displayedRecords)}">
-                        <td colspan="9" class="empty-state">ไม่พบข้อมูล</td>
+                        <td th:attr="colspan=${demoMode ? 8 : 9}" class="empty-state">ไม่พบข้อมูล</td>
                     </tr>
                     </tbody>
                 </table>

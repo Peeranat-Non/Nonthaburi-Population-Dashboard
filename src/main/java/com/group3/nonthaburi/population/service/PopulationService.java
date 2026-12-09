@@ -14,12 +14,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.math.BigInteger;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -35,29 +38,70 @@ public class PopulationService {
 
     private final PopulationRepository repository;
     private final PopulationDataProvider dataProvider;
+    private final AtomicReference<LoadStatus> loadStatus = new AtomicReference<>(
+            new LoadStatus(LoadState.LOADING, null, null));
 
     public PopulationService(PopulationRepository repository, PopulationDataProvider dataProvider) {
         this.repository = repository;
         this.dataProvider = dataProvider;
     }
 
-    public void initialize() {
-        if (repository.findAll().isEmpty()) {
-            reload();
+    public PopulationDataProvider.LoadResult reload() {
+        markLoading();
+        try {
+            PopulationDataProvider.LoadResult result = dataProvider.load();
+            List<PopulationRecord> normalizedRecords = result.records().stream()
+                    .map(this::normalizeZone)
+                    .toList();
+            repository.replaceAll(normalizedRecords);
+            normalizedRecords.stream()
+                    .map(PopulationRecord::year)
+                    .distinct()
+                    .forEach(this::groupByAge);
+
+            if (result.usedSampleData()) {
+                markFailed(result.errorMessage() == null
+                        ? "Population API failed; sample data is in use."
+                        : result.errorMessage());
+            } else {
+                markReady();
+            }
+            return new PopulationDataProvider.LoadResult(
+                    normalizedRecords, result.usedSampleData(), result.errorMessage());
+        } catch (RuntimeException exception) {
+            markFailed(errorMessage(exception));
+            throw exception;
         }
     }
 
-    public PopulationDataProvider.LoadResult reload() {
-        PopulationDataProvider.LoadResult result = dataProvider.load();
-        List<PopulationRecord> normalizedRecords = result.records().stream()
-                .map(this::normalizeZone)
-                .toList();
-        repository.replaceAll(normalizedRecords);
-        normalizedRecords.stream()
-                .map(PopulationRecord::year)
-                .distinct()
-                .forEach(this::groupByAge);
-        return new PopulationDataProvider.LoadResult(normalizedRecords, result.usedSampleData());
+    public synchronized Optional<PopulationDataProvider.LoadResult> reloadIfFailed() {
+        if (loadStatus.get().state() != LoadState.FAILED) {
+            return Optional.empty();
+        }
+        return Optional.of(reload());
+    }
+
+    public LoadStatus loadStatus() {
+        return loadStatus.get();
+    }
+
+    void markLoading() {
+        loadStatus.updateAndGet(current ->
+                new LoadStatus(LoadState.LOADING, current.lastSuccessfulLoad(), current.lastError()));
+    }
+
+    void markFailed(String message) {
+        loadStatus.updateAndGet(current ->
+                new LoadStatus(LoadState.FAILED, current.lastSuccessfulLoad(), message));
+    }
+
+    private void markReady() {
+        loadStatus.updateAndGet(current ->
+                new LoadStatus(LoadState.READY, Instant.now(), current.lastError()));
+    }
+
+    private String errorMessage(RuntimeException exception) {
+        return exception.getMessage() == null ? exception.toString() : exception.getMessage();
     }
 
     public void clear() {
@@ -401,5 +445,14 @@ public class PopulationService {
         public long totalPopulation() {
             return populationByAgeGroup.values().stream().mapToLong(Long::longValue).sum();
         }
+    }
+
+    public enum LoadState {
+        LOADING,
+        READY,
+        FAILED
+    }
+
+    public record LoadStatus(LoadState state, Instant lastSuccessfulLoad, String lastError) {
     }
 }

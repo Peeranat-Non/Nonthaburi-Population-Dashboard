@@ -31,8 +31,8 @@ public class PopulationDataProvider {
             @Value("${population.api.url:https://data.go.th/api/3/action/datastore_search?resource_id=731f29c0-be47-45b0-8a04-7629574c34ca&limit=20000}")
             String apiUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(5_000);
-        requestFactory.setReadTimeout(15_000);
+        requestFactory.setConnectTimeout(10_000);
+        requestFactory.setReadTimeout(30_000);
         this.restClient = restClientBuilder.requestFactory(requestFactory).build();
         this.apiUrl = apiUrl;
     }
@@ -46,13 +46,15 @@ public class PopulationDataProvider {
                     .body(JsonNode.class);
             List<PopulationRecord> records = parseRecords(response);
             if (!records.isEmpty()) {
-                return new LoadResult(records, false);
+                return new LoadResult(records, false, null);
             }
-            log.warn("Population API returned no usable records; using sample data.");
+            String message = "Population API returned no usable records.";
+            log.warn("{} Using sample data.", message);
+            return new LoadResult(SAMPLE_RECORDS, true, message);
         } catch (RestClientException exception) {
             log.warn("Could not load population data from API; using sample data: {}", exception.getMessage());
+            return new LoadResult(SAMPLE_RECORDS, true, exception.getMessage());
         }
-        return new LoadResult(SAMPLE_RECORDS, true);
     }
 
     public String apiUrl() {
@@ -104,9 +106,13 @@ public class PopulationDataProvider {
         return new PopulationRecord(0, year, "นนทบุรี", zone, area, district, age, sex, count);
     }
 
-    public record LoadResult(List<PopulationRecord> records, boolean usedSampleData) {
+    public record LoadResult(List<PopulationRecord> records, boolean usedSampleData, String errorMessage) {
         public LoadResult {
             records = List.copyOf(records);
+        }
+
+        public LoadResult(List<PopulationRecord> records, boolean usedSampleData) {
+            this(records, usedSampleData, null);
         }
     }
 }
