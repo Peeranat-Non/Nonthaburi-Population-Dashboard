@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ข้อมูลประชากรจังหวัดนนทบุรี</title>
+    <title>Dashboard ข้อมูลประชากรจังหวัดนนทบุรี</title>
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
 </head>
 <body>
 <header class="topbar">
-    <a class="brand" th:href="@{/}">ข้อมูลประชากรจังหวัดนนทบุรี</a>
+    <a class="brand" th:href="@{/}">Dashboard ข้อมูลประชากรจังหวัดนนทบุรี</a>
     <div class="top-actions">
         <form method="post" th:action="@{/reload}" th:if="${!demoMode or loadFailed}">
             <input type="hidden" name="q" th:value="${filter.query}">
@@ -35,9 +35,9 @@
     </div>
 </header>
 
-<div class="demo-banner notice notice-info" th:if="${demoMode}">
+<!-- <div class="demo-banner notice notice-info" th:if="${demoMode}">
     โหมดเดโม (อ่านอย่างเดียว) ข้อมูลจากชุดข้อมูลเปิดของภาครัฐ
-</div>
+</div> -->
 
 <main class="layout">
     <aside class="district-panel card">
@@ -57,7 +57,7 @@
         <div th:if="${warning}" class="notice notice-warning" th:text="${warning}"></div>
         <div th:if="${error}" class="notice notice-error" th:text="${error}"></div>
         <div th:if="${snapshotFallback}" class="notice notice-warning">
-            กำลังแสดงข้อมูลสำรองจาก snapshot; ข้อมูลอาจไม่ใช่ข้อมูลล่าสุดจาก API
+            ข้อมูลจาก data.go.th (บันทึกไว้เมื่อ 10 ธ.ค. 2569) เนื่องจาก API ต้นทางจำกัดการเข้าถึงจากเซิร์ฟเวอร์ที่โฮสต์ในต่างประเทศ ระบบจึงแสดงข้อมูลที่บันทึกไว้แทน
         </div>
         <div class="notice notice-info">
             ตารางแสดงข้อมูล
