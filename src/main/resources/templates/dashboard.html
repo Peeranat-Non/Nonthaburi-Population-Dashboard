@@ -59,14 +59,14 @@
         <div th:if="${snapshotFallback}" class="notice notice-warning">
             ข้อมูลจาก data.go.th (บันทึกไว้เมื่อ 10 ธ.ค. 2569) เนื่องจาก API ต้นทางจำกัดการเข้าถึงจากเซิร์ฟเวอร์ที่โฮสต์ในต่างประเทศ ระบบจึงแสดงข้อมูลที่บันทึกไว้แทน
         </div>
-        <div class="notice notice-info">
+        <!-- <div class="notice notice-info">
             ตารางแสดงข้อมูล
             <span th:if="${filter.year == 'ทั้งหมด'}">ทุกปี</span>
             <span th:unless="${filter.year == 'ทั้งหมด'}" th:text="|ปี ${filter.year}|">ปี</span>;
             การ์ดสรุปและกราฟสรุปใช้ปีล่าสุด
             (<span th:text="${dashboard.metricYear}">2568</span>)
             ส่วนกราฟแนวโน้มเปรียบเทียบข้อมูลทุกปี
-        </div>
+        </div> -->
         <p class="source-attribution">
             แหล่งข้อมูล API:
             <a th:href="${sourceUrl}" target="_blank" rel="noopener noreferrer">data.go.th – เปิด API ต้นทาง</a>
