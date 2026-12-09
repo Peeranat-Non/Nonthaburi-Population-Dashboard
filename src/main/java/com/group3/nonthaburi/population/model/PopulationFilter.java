@@ -9,8 +9,8 @@ public record PopulationFilter(String query, String year, String district, Strin
         district = normalize(district);
         area = normalize(area);
         sex = normalize(sex);
-        if (limit != -1 && limit != 100 && limit != 500 && limit != 1000 && limit != 5000) {
-            limit = 500;
+        if (limit != 20 && limit != 50 && limit != 100) {
+            limit = 20;
         }
     }
 

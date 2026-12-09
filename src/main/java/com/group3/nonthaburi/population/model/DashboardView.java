@@ -5,9 +5,13 @@ import java.util.List;
 public record DashboardView(
         List<PopulationRecord> displayedRecords,
         int filteredCount,
+        int rowCount,
         long maleCount,
         long femaleCount,
+        long totalPopulation,
         long districtCount,
         double malePercent,
-        List<DistrictPopulationSummary> districtSummaries) {
+        String metricYear,
+        List<DistrictPopulationSummary> districtSummaries,
+        PaginationView pagination) {
 }

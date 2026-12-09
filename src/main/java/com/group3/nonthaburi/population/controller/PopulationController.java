@@ -1,5 +1,7 @@
 package com.group3.nonthaburi.population.controller;
 
+import com.group3.nonthaburi.population.model.DashboardView;
+import com.group3.nonthaburi.population.model.PaginationView;
 import com.group3.nonthaburi.population.model.PopulationFilter;
 import com.group3.nonthaburi.population.service.PopulationDataProvider;
 import com.group3.nonthaburi.population.service.PopulationService;
@@ -20,7 +22,7 @@ import java.util.List;
 
 @Controller
 public class PopulationController {
-    private static final List<Integer> PAGE_LIMITS = List.of(100, 500, 1000, 5000, -1);
+    private static final List<Integer> PAGE_LIMITS = List.of(20, 50, 100);
     private static final List<String> SEX_OPTIONS = List.of(PopulationFilter.ALL, "ชาย", "หญิง");
 
     private final PopulationService populationService;
@@ -32,13 +34,15 @@ public class PopulationController {
     @GetMapping("/")
     public String dashboard(
             @RequestParam(defaultValue = "") String q,
-            @RequestParam(defaultValue = PopulationFilter.ALL) String year,
+            @RequestParam(required = false) String year,
             @RequestParam(defaultValue = PopulationFilter.ALL) String district,
             @RequestParam(defaultValue = PopulationFilter.ALL) String area,
             @RequestParam(defaultValue = PopulationFilter.ALL) String sex,
-            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(required = false) String limit,
+            @RequestParam(defaultValue = "1") String page,
             Model model) {
-        addDashboardModel(model, new PopulationFilter(q, year, district, area, sex, limit));
+        String selectedYear = year == null || year.isBlank() ? PopulationFilter.ALL : year;
+        addDashboardModel(model, new PopulationFilter(q, selectedYear, district, area, sex, parseLimit(limit)), page);
         return "dashboard";
     }
 
@@ -49,7 +53,8 @@ public class PopulationController {
             @RequestParam(defaultValue = PopulationFilter.ALL) String district,
             @RequestParam(defaultValue = PopulationFilter.ALL) String area,
             @RequestParam(defaultValue = PopulationFilter.ALL) String sex,
-            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(required = false) String limit,
+            @RequestParam(defaultValue = "1") String page,
             RedirectAttributes redirectAttributes) {
         PopulationDataProvider.LoadResult result = populationService.reload();
         if (result.usedSampleData()) {
@@ -58,7 +63,7 @@ public class PopulationController {
             redirectAttributes.addFlashAttribute(
                     "success", "โหลดข้อมูลสำเร็จ " + String.format("%,d", result.records().size()) + " รายการ");
         }
-        return redirect(new PopulationFilter(q, year, district, area, sex, limit));
+        return redirect(new PopulationFilter(q, year, district, area, sex, parseLimit(limit)), page);
     }
 
     @PostMapping("/clear")
@@ -68,11 +73,12 @@ public class PopulationController {
             @RequestParam(defaultValue = PopulationFilter.ALL) String district,
             @RequestParam(defaultValue = PopulationFilter.ALL) String area,
             @RequestParam(defaultValue = PopulationFilter.ALL) String sex,
-            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(required = false) String limit,
+            @RequestParam(defaultValue = "1") String page,
             RedirectAttributes redirectAttributes) {
         populationService.clear();
         redirectAttributes.addFlashAttribute("success", "เคลียร์ข้อมูลเรียบร้อยแล้ว");
-        return redirect(new PopulationFilter(q, year, district, area, sex, limit));
+        return redirect(new PopulationFilter(q, year, district, area, sex, parseLimit(limit)), page);
     }
 
     @PostMapping("/records")
@@ -89,7 +95,8 @@ public class PopulationController {
             @RequestParam(name = "filterDistrict", defaultValue = PopulationFilter.ALL) String filterDistrict,
             @RequestParam(name = "filterArea", defaultValue = PopulationFilter.ALL) String filterArea,
             @RequestParam(name = "filterSex", defaultValue = PopulationFilter.ALL) String filterSex,
-            @RequestParam(name = "filterLimit", defaultValue = "500") int filterLimit,
+            @RequestParam(name = "filterLimit", required = false) String filterLimit,
+            @RequestParam(name = "filterPage", defaultValue = "1") String filterPage,
             RedirectAttributes redirectAttributes) {
         try {
             populationService.add(year, province, area, district, age, sex, Long.parseLong(count.trim()));
@@ -97,7 +104,8 @@ public class PopulationController {
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
-        return redirect(new PopulationFilter(query, filterYear, filterDistrict, filterArea, filterSex, filterLimit));
+        return redirect(new PopulationFilter(
+                query, filterYear, filterDistrict, filterArea, filterSex, parseLimit(filterLimit)), filterPage);
     }
 
     @PostMapping("/records/{id}/delete")
@@ -108,14 +116,15 @@ public class PopulationController {
             @RequestParam(name = "filterDistrict", defaultValue = PopulationFilter.ALL) String district,
             @RequestParam(name = "filterArea", defaultValue = PopulationFilter.ALL) String area,
             @RequestParam(name = "filterSex", defaultValue = PopulationFilter.ALL) String sex,
-            @RequestParam(name = "filterLimit", defaultValue = "500") int limit,
+            @RequestParam(name = "filterLimit", required = false) String limit,
+            @RequestParam(name = "filterPage", defaultValue = "1") String page,
             RedirectAttributes redirectAttributes) {
         if (populationService.delete(id)) {
             redirectAttributes.addFlashAttribute("success", "ลบข้อมูลเรียบร้อยแล้ว");
         } else {
             redirectAttributes.addFlashAttribute("warning", "ไม่พบข้อมูลที่ต้องการลบ");
         }
-        return redirect(new PopulationFilter(query, year, district, area, sex, limit));
+        return redirect(new PopulationFilter(query, year, district, area, sex, parseLimit(limit)), page);
     }
 
     @GetMapping("/export.csv")
@@ -125,17 +134,29 @@ public class PopulationController {
             @RequestParam(defaultValue = PopulationFilter.ALL) String district,
             @RequestParam(defaultValue = PopulationFilter.ALL) String area,
             @RequestParam(defaultValue = PopulationFilter.ALL) String sex,
-            @RequestParam(defaultValue = "500") int limit) {
-        String csv = populationService.exportCsv(new PopulationFilter(q, year, district, area, sex, limit));
+            @RequestParam(required = false) String limit) {
+        String csv = populationService.exportCsv(
+                new PopulationFilter(q, year, district, area, sex, parseLimit(limit)));
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Nonthaburi_Population.csv\"")
                 .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 
-    private void addDashboardModel(Model model, PopulationFilter filter) {
-        model.addAttribute("dashboard", populationService.dashboard(filter));
+    private void addDashboardModel(Model model, PopulationFilter filter, String page) {
+        DashboardView dashboard = populationService.dashboard(filter, page);
+        PaginationView pagination = dashboard.pagination();
+        model.addAttribute("dashboard", dashboard);
+        model.addAttribute("pagination", pagination);
+        model.addAttribute("page", pagination.page());
+        model.addAttribute("totalPages", pagination.totalPages());
+        model.addAttribute("totalRows", pagination.totalRows());
+        model.addAttribute("limit", pagination.limit());
+        model.addAttribute("startRow", pagination.startRow());
+        model.addAttribute("endRow", pagination.endRow());
+        model.addAttribute("pageNumbers", pagination.pageItems());
         model.addAttribute("filter", filter);
+        model.addAttribute("sourceUrl", populationService.sourceApiUrl());
         model.addAttribute("years", populationService.years());
         model.addAttribute("districts", populationService.districts());
         model.addAttribute("areas", populationService.areas(filter.district()));
@@ -143,7 +164,11 @@ public class PopulationController {
         model.addAttribute("pageLimits", PAGE_LIMITS);
     }
 
-    private String redirect(PopulationFilter filter) {
+    private String redirect(PopulationFilter filter, String requestedPage) {
+        return redirect(filter, populationService.resolvePage(filter, requestedPage));
+    }
+
+    private String redirect(PopulationFilter filter, int page) {
         String location = UriComponentsBuilder.fromPath("/")
                 .queryParam("q", filter.query())
                 .queryParam("year", filter.year())
@@ -151,9 +176,18 @@ public class PopulationController {
                 .queryParam("area", filter.area())
                 .queryParam("sex", filter.sex())
                 .queryParam("limit", filter.limit())
+                .queryParam("page", page)
                 .build()
                 .encode()
                 .toUriString();
         return "redirect:" + location;
+    }
+
+    private int parseLimit(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            return 20;
+        }
     }
 }

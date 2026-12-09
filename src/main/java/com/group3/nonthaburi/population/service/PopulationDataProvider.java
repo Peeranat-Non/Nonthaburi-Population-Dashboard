@@ -55,6 +55,10 @@ public class PopulationDataProvider {
         return new LoadResult(SAMPLE_RECORDS, true);
     }
 
+    public String apiUrl() {
+        return apiUrl;
+    }
+
     private List<PopulationRecord> parseRecords(JsonNode response) {
         JsonNode recordsNode = response == null ? null : response.path("result").path("records");
         if (!recordsNode.isArray()) {

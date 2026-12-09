@@ -1,10 +1,16 @@
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\NonthaburiApplication.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\controller\PopulationController.java
+C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\controller\StatsController.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\DashboardView.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\DistrictPopulationSummary.java
+C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\PaginationView.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\PopulationFilter.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\PopulationRecord.java
+C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\PyramidResponse.java
+C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\model\TrendResponse.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\repository\InMemoryPopulationRepository.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\repository\PopulationRepository.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\service\PopulationDataProvider.java
 C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\service\PopulationService.java
+C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\util\AgeUtil.java
+C:\Users\peera\OneDrive\Desktop\GitHub\Project_Group3_Sec3\src\main\java\com\group3\nonthaburi\population\util\LifeStage.java
