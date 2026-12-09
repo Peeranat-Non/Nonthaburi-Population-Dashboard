@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.group3.nonthaburi.population.service.PopulationPaginationTest
--------------------------------------------------------------------------------
-Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.847 s -- in com.group3.nonthaburi.population.service.PopulationPaginationTest
