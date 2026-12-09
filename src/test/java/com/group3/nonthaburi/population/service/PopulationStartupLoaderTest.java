@@ -9,6 +9,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -51,6 +52,21 @@ class PopulationStartupLoaderTest {
         verify(dataProvider, times(3)).load();
         assertEquals(PopulationService.LoadState.FAILED, populationService.loadStatus().state());
         assertEquals("API unavailable", populationService.loadStatus().lastError());
+    }
+
+    @Test
+    void automaticLoadUsesSnapshotWithoutRetryingTheBlockedApi() {
+        when(dataProvider.load()).thenReturn(
+                new PopulationDataProvider.LoadResult(List.of(record()), false, "HTTP 403", true));
+        PopulationStartupLoader loader = new PopulationStartupLoader(populationService, 0);
+
+        loader.loadWithRetries();
+
+        verify(dataProvider, times(1)).load();
+        assertEquals(PopulationService.LoadState.FAILED, populationService.loadStatus().state());
+        assertEquals("HTTP 403", populationService.loadStatus().lastError());
+        assertTrue(populationService.isUsingSnapshotData());
+        assertEquals(1, repository.findAll().size());
     }
 
     private PopulationRecord record() {

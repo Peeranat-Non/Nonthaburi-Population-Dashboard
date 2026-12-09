@@ -56,6 +56,9 @@
         <div th:if="${success}" class="notice notice-success" th:text="${success}"></div>
         <div th:if="${warning}" class="notice notice-warning" th:text="${warning}"></div>
         <div th:if="${error}" class="notice notice-error" th:text="${error}"></div>
+        <div th:if="${snapshotFallback}" class="notice notice-warning">
+            กำลังแสดงข้อมูลสำรองจาก snapshot; ข้อมูลอาจไม่ใช่ข้อมูลล่าสุดจาก API
+        </div>
         <div class="notice notice-info">
             ตารางแสดงข้อมูล
             <span th:if="${filter.year == 'ทั้งหมด'}">ทุกปี</span>

@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,6 +39,7 @@ public class PopulationService {
 
     private final PopulationRepository repository;
     private final PopulationDataProvider dataProvider;
+    private final AtomicBoolean usingSnapshotData = new AtomicBoolean();
     private final AtomicReference<LoadStatus> loadStatus = new AtomicReference<>(
             new LoadStatus(LoadState.LOADING, null, null));
 
@@ -50,6 +52,7 @@ public class PopulationService {
         markLoading();
         try {
             PopulationDataProvider.LoadResult result = dataProvider.load();
+            usingSnapshotData.set(result.usedSnapshotData());
             List<PopulationRecord> normalizedRecords = result.records().stream()
                     .map(this::normalizeZone)
                     .toList();
@@ -59,15 +62,15 @@ public class PopulationService {
                     .distinct()
                     .forEach(this::groupByAge);
 
-            if (result.usedSampleData()) {
+            if (result.usedSampleData() || result.usedSnapshotData()) {
                 markFailed(result.errorMessage() == null
-                        ? "Population API failed; sample data is in use."
+                        ? "Population API failed; fallback data is in use."
                         : result.errorMessage());
             } else {
                 markReady();
             }
             return new PopulationDataProvider.LoadResult(
-                    normalizedRecords, result.usedSampleData(), result.errorMessage());
+                    normalizedRecords, result.usedSampleData(), result.errorMessage(), result.usedSnapshotData());
         } catch (RuntimeException exception) {
             markFailed(errorMessage(exception));
             throw exception;
@@ -83,6 +86,10 @@ public class PopulationService {
 
     public LoadStatus loadStatus() {
         return loadStatus.get();
+    }
+
+    public boolean isUsingSnapshotData() {
+        return usingSnapshotData.get();
     }
 
     void markLoading() {

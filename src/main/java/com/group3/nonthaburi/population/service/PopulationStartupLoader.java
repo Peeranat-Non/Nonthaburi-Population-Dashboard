@@ -35,6 +35,11 @@ public class PopulationStartupLoader implements ApplicationRunner {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 PopulationDataProvider.LoadResult result = populationService.reload();
+                if (result.usedSnapshotData()) {
+                    log.warn("Loaded {} population records from the bundled snapshot; startup retries are skipped.",
+                            result.records().size());
+                    return;
+                }
                 if (result.usedSampleData()) {
                     throw new IllegalStateException(result.errorMessage() == null
                             ? "Population API failed; sample data is in use."

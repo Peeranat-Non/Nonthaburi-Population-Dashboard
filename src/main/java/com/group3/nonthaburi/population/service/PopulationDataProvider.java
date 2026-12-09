@@ -1,15 +1,19 @@
 package com.group3.nonthaburi.population.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.group3.nonthaburi.population.model.PopulationRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,18 +26,28 @@ public class PopulationDataProvider {
             sample("2566", "นอกเขตปกครอง", "อำเภอเมืองนนทบุรี", "อำเภอเมืองนนทบุรี", "อายุ 20 ปี", "ชาย", 350),
             sample("2567", "ในเขตปกครอง", "อำเภอบางกรวย", "อำเภอบางกรวย", "อายุ 30 ปี", "หญิง", 420),
             sample("2567", "ในเขตปกครอง", "อำเภอบางบัวทอง", "อำเภอบางบัวทอง", "อายุ 45 ปี", "ชาย", 512));
+    private static final String SNAPSHOT_RESOURCE = "data/population-snapshot.json";
 
     private final RestClient restClient;
+    private final ObjectMapper objectMapper;
     private final String apiUrl;
 
     public PopulationDataProvider(
             RestClient.Builder restClientBuilder,
+            ObjectMapper objectMapper,
             @Value("${population.api.url:https://data.go.th/api/3/action/datastore_search?resource_id=731f29c0-be47-45b0-8a04-7629574c34ca&limit=20000}")
             String apiUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(10_000);
         requestFactory.setReadTimeout(30_000);
         this.restClient = restClientBuilder.requestFactory(requestFactory).build();
+        this.objectMapper = objectMapper;
+        this.apiUrl = apiUrl;
+    }
+
+    PopulationDataProvider(RestClient restClient, ObjectMapper objectMapper, String apiUrl) {
+        this.restClient = restClient;
+        this.objectMapper = objectMapper;
         this.apiUrl = apiUrl;
     }
 
@@ -46,14 +60,11 @@ public class PopulationDataProvider {
                     .body(JsonNode.class);
             List<PopulationRecord> records = parseRecords(response);
             if (!records.isEmpty()) {
-                return new LoadResult(records, false, null);
+                return new LoadResult(records, false, null, false);
             }
-            String message = "Population API returned no usable records.";
-            log.warn("{} Using sample data.", message);
-            return new LoadResult(SAMPLE_RECORDS, true, message);
+            return fallback("Population API returned no usable records.");
         } catch (RestClientException exception) {
-            log.warn("Could not load population data from API; using sample data: {}", exception.getMessage());
-            return new LoadResult(SAMPLE_RECORDS, true, exception.getMessage());
+            return fallback("Population API request failed: " + conciseError(exception));
         }
     }
 
@@ -63,7 +74,10 @@ public class PopulationDataProvider {
 
     private List<PopulationRecord> parseRecords(JsonNode response) {
         JsonNode recordsNode = response == null ? null : response.path("result").path("records");
-        if (!recordsNode.isArray()) {
+        if (recordsNode == null || !recordsNode.isArray()) {
+            recordsNode = response == null ? null : response.path("records");
+        }
+        if (recordsNode == null || !recordsNode.isArray()) {
             return List.of();
         }
         List<PopulationRecord> records = new ArrayList<>();
@@ -91,6 +105,37 @@ public class PopulationDataProvider {
         return records;
     }
 
+    private LoadResult fallback(String reason) {
+        List<PopulationRecord> snapshotRecords = loadSnapshotRecords();
+        if (!snapshotRecords.isEmpty()) {
+            log.warn("{} Using bundled population snapshot ({} records).", reason, snapshotRecords.size());
+            return new LoadResult(snapshotRecords, false, reason, true);
+        }
+        log.warn("{} Bundled snapshot is unavailable; using sample data.", reason);
+        return new LoadResult(SAMPLE_RECORDS, true, reason, false);
+    }
+
+    private List<PopulationRecord> loadSnapshotRecords() {
+        try (var input = new ClassPathResource(SNAPSHOT_RESOURCE).getInputStream()) {
+            return parseRecords(objectMapper.readTree(input));
+        } catch (IOException exception) {
+            log.error("Could not read bundled population snapshot '{}'.", SNAPSHOT_RESOURCE, exception);
+            return List.of();
+        }
+    }
+
+    private String conciseError(RestClientException exception) {
+        if (exception instanceof RestClientResponseException responseException) {
+            return "HTTP " + responseException.getStatusCode().value();
+        }
+        String message = exception.getMessage();
+        if (message == null || message.isBlank()) {
+            return exception.getClass().getSimpleName();
+        }
+        String concise = message.replaceAll("\\s+", " ").trim();
+        return concise.length() <= 240 ? concise : concise.substring(0, 240) + "...";
+    }
+
     private String field(JsonNode record, String... names) {
         for (String name : names) {
             JsonNode value = record.get(name);
@@ -106,13 +151,21 @@ public class PopulationDataProvider {
         return new PopulationRecord(0, year, "นนทบุรี", zone, area, district, age, sex, count);
     }
 
-    public record LoadResult(List<PopulationRecord> records, boolean usedSampleData, String errorMessage) {
+    public record LoadResult(
+            List<PopulationRecord> records,
+            boolean usedSampleData,
+            String errorMessage,
+            boolean usedSnapshotData) {
         public LoadResult {
             records = List.copyOf(records);
         }
 
+        public LoadResult(List<PopulationRecord> records, boolean usedSampleData, String errorMessage) {
+            this(records, usedSampleData, errorMessage, false);
+        }
+
         public LoadResult(List<PopulationRecord> records, boolean usedSampleData) {
-            this(records, usedSampleData, null);
+            this(records, usedSampleData, null, false);
         }
     }
 }

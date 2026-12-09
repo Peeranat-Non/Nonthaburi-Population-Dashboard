@@ -76,11 +76,13 @@ public class PopulationController {
         } else {
             result = populationService.reload();
         }
-        if (result.usedSampleData()) {
-            redirectAttributes.addFlashAttribute("warning", "โหลดข้อมูล API ไม่สำเร็จ จึงแสดงข้อมูลตัวอย่าง");
-        } else {
-            redirectAttributes.addFlashAttribute(
-                    "success", "โหลดข้อมูลสำเร็จ " + String.format("%,d", result.records().size()) + " รายการ");
+        if (!result.usedSnapshotData()) {
+            if (result.usedSampleData()) {
+                redirectAttributes.addFlashAttribute("warning", "โหลดข้อมูล API ไม่สำเร็จ จึงแสดงข้อมูลตัวอย่าง");
+            } else {
+                redirectAttributes.addFlashAttribute(
+                        "success", "โหลดข้อมูลสำเร็จ " + String.format("%,d", result.records().size()) + " รายการ");
+            }
         }
         return redirect(new PopulationFilter(q, year, district, area, sex, parseLimit(limit)), page);
     }
@@ -179,6 +181,7 @@ public class PopulationController {
         model.addAttribute("pageNumbers", pagination.pageItems());
         model.addAttribute("filter", filter);
         model.addAttribute("demoMode", demoMode);
+        model.addAttribute("snapshotFallback", populationService.isUsingSnapshotData());
         model.addAttribute("loadFailed",
                 populationService.loadStatus().state() == PopulationService.LoadState.FAILED);
         model.addAttribute("sourceUrl", populationService.sourceApiUrl());
