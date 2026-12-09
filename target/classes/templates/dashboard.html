@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="th" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ข้อมูลประชากรจังหวัดนนทบุรี</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">ข้อมูลประชากรจังหวัดนนทบุรี</a>
+    <div class="top-actions">
+        <form method="post" th:action="@{/reload}">
+            <input type="hidden" name="q" th:value="${filter.query}">
+            <input type="hidden" name="year" th:value="${filter.year}">
+            <input type="hidden" name="district" th:value="${filter.district}">
+            <input type="hidden" name="area" th:value="${filter.area}">
+            <input type="hidden" name="sex" th:value="${filter.sex}">
+            <input type="hidden" name="limit" th:value="${filter.limit}">
+            <button class="button button-primary" type="submit">รีโหลดข้อมูล</button>
+        </form>
+        <form method="post" th:action="@{/clear}"
+              onsubmit="return confirm('ต้องการเคลียร์ข้อมูลทั้งหมดใช่หรือไม่?');">
+            <input type="hidden" name="q" th:value="${filter.query}">
+            <input type="hidden" name="year" th:value="${filter.year}">
+            <input type="hidden" name="district" th:value="${filter.district}">
+            <input type="hidden" name="area" th:value="${filter.area}">
+            <input type="hidden" name="sex" th:value="${filter.sex}">
+            <input type="hidden" name="limit" th:value="${filter.limit}">
+            <button class="button button-danger-light" type="submit">เคลียร์ข้อมูล</button>
+        </form>
+    </div>
+</header>
+
+<main class="layout">
+    <aside class="district-panel card">
+        <h2>เลือกอำเภอ</h2>
+        <nav class="district-list">
+            <a th:href="@{/(q=${filter.query},year=${filter.year},district='ทั้งหมด',area='ทั้งหมด',sex=${filter.sex},limit=${filter.limit})}"
+               th:classappend="${filter.district == 'ทั้งหมด'} ? ' selected' : ''">แสดงทั้งหมด</a>
+            <a th:each="districtName : ${districts}"
+               th:href="@{/(q=${filter.query},year=${filter.year},district=${districtName},area='ทั้งหมด',sex=${filter.sex},limit=${filter.limit})}"
+               th:text="${districtName}"
+               th:classappend="${filter.district == districtName} ? ' selected' : ''">อำเภอ</a>
+        </nav>
+    </aside>
+
+    <section class="content">
+        <div th:if="${success}" class="notice notice-success" th:text="${success}"></div>
+        <div th:if="${warning}" class="notice notice-warning" th:text="${warning}"></div>
+        <div th:if="${error}" class="notice notice-error" th:text="${error}"></div>
+
+        <form class="filter-form card" method="get" th:action="@{/}">
+            <label class="search-field">ค้นหา
+                <input type="search" name="q" placeholder="อำเภอ พื้นที่ อายุ หรือเพศ"
+                       th:value="${filter.query}">
+            </label>
+            <label>ปี
+                <select name="year">
+                    <option value="ทั้งหมด">ทั้งหมด</option>
+                    <option th:each="option : ${years}" th:value="${option}" th:text="${option}"
+                            th:selected="${filter.year == option}"></option>
+                </select>
+            </label>
+            <input type="hidden" name="district" th:value="${filter.district}">
+            <label>พื้นที่
+                <select name="area">
+                    <option value="ทั้งหมด">ทั้งหมด</option>
+                    <option th:each="option : ${areas}" th:value="${option}" th:text="${option}"
+                            th:selected="${filter.area == option}"></option>
+                </select>
+            </label>
+            <label>เพศ
+                <select name="sex">
+                    <option th:each="option : ${sexOptions}" th:value="${option}" th:text="${option}"
+                            th:selected="${filter.sex == option}"></option>
+                </select>
+            </label>
+            <label>แสดง
+                <select name="limit">
+                    <option th:each="option : ${pageLimits}" th:value="${option}"
+                            th:text="${option == -1 ? 'ทั้งหมด' : option}"
+                            th:selected="${filter.limit == option}"></option>
+                </select>
+            </label>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">ค้นหา</button>
+                <a class="button button-muted" th:href="@{/}">รีเซ็ตตัวกรอง</a>
+            </div>
+        </form>
+
+        <section class="stats-grid">
+            <article class="stat-card card">
+                <span>รายการที่แสดง</span>
+                <strong th:text="${#numbers.formatInteger(dashboard.filteredCount, 1, 'COMMA')}">0</strong>
+                <small>รายการ</small>
+            </article>
+            <article class="stat-card card">
+                <span>ประชากรชาย</span>
+                <strong class="male" th:text="${#numbers.formatInteger(dashboard.maleCount, 1, 'COMMA')}">0</strong>
+                <small>คน</small>
+            </article>
+            <article class="stat-card card">
+                <span>ประชากรหญิง</span>
+                <strong class="female" th:text="${#numbers.formatInteger(dashboard.femaleCount, 1, 'COMMA')}">0</strong>
+                <small>คน</small>
+            </article>
+            <article class="stat-card card">
+                <span>จำนวนอำเภอ</span>
+                <strong class="teal" th:text="${dashboard.districtCount}">0</strong>
+                <small>อำเภอ</small>
+            </article>
+        </section>
+
+        <section class="charts-grid">
+            <article class="card chart-card">
+                <h2>ประชากรแยกตามอำเภอ</h2>
+                <p class="chart-legend"><span class="legend-male"></span> ชาย <span class="legend-female"></span> หญิง</p>
+                <div th:if="${#lists.isEmpty(dashboard.districtSummaries)}" class="empty-state">ไม่มีข้อมูล</div>
+                <div class="district-bars" th:unless="${#lists.isEmpty(dashboard.districtSummaries)}">
+                    <div class="district-bar-row" th:each="summary : ${dashboard.districtSummaries}">
+                        <span class="bar-label" th:text="${summary.district}">อำเภอ</span>
+                        <div class="bar-track">
+                            <span class="bar-male" th:style="'width:' + ${summary.malePercent} + '%'"></span>
+                            <span class="bar-female" th:style="'width:' + ${summary.femalePercent} + '%'"></span>
+                        </div>
+                        <span class="bar-total" th:text="${#numbers.formatInteger(summary.total, 1, 'COMMA')}">0</span>
+                    </div>
+                </div>
+            </article>
+            <article class="card chart-card gender-chart">
+                <h2>สัดส่วนเพศ</h2>
+                <div class="gender-content">
+                    <div class="donut"
+                         th:style="'background: conic-gradient(#4f7ef7 0 ' + ${dashboard.malePercent} + '%, #f76f8e ' + ${dashboard.malePercent} + '% 100%)'">
+                        <span th:text="${#numbers.formatInteger(dashboard.maleCount + dashboard.femaleCount, 1, 'COMMA')}">0</span>
+                    </div>
+                    <div class="gender-legend">
+                        <p><span class="legend-male"></span> ชาย
+                            <strong th:text="${#numbers.formatInteger(dashboard.maleCount, 1, 'COMMA')}">0</strong>
+                            <small th:text="${#numbers.formatDecimal(dashboard.malePercent, 1, 1) + '%'}">0%</small></p>
+                        <p><span class="legend-female"></span> หญิง
+                            <strong th:text="${#numbers.formatInteger(dashboard.femaleCount, 1, 'COMMA')}">0</strong>
+                            <small th:text="${#numbers.formatDecimal(100 - dashboard.malePercent, 1, 1) + '%'}">0%</small></p>
+                    </div>
+                </div>
+            </article>
+        </section>
+
+        <section class="card table-card">
+            <div class="table-toolbar">
+                <h2>รายการข้อมูลประชากร</h2>
+                <a class="button button-success"
+                   th:href="@{/export.csv(q=${filter.query},year=${filter.year},district=${filter.district},area=${filter.area},sex=${filter.sex},limit=${filter.limit})}">
+                    ส่งออก CSV
+                </a>
+            </div>
+            <form class="add-form" method="post" th:action="@{/records}">
+                <input type="hidden" name="filterQuery" th:value="${filter.query}">
+                <input type="hidden" name="filterYear" th:value="${filter.year}">
+                <input type="hidden" name="filterDistrict" th:value="${filter.district}">
+                <input type="hidden" name="filterArea" th:value="${filter.area}">
+                <input type="hidden" name="filterSex" th:value="${filter.sex}">
+                <input type="hidden" name="filterLimit" th:value="${filter.limit}">
+                <label>ปี พ.ศ.<input name="year" value="2567" required></label>
+                <label>จังหวัด<input name="province" value="นนทบุรี" required></label>
+                <label>อำเภอ<input name="district" value="อำเภอเมืองนนทบุรี" required></label>
+                <label>พื้นที่<input name="area" value="ในเขตปกครอง" required></label>
+                <label>ช่วงอายุ<input name="age" value="อายุ 20 ปี" required></label>
+                <label>เพศ<select name="sex"><option>ชาย</option><option>หญิง</option></select></label>
+                <label>จำนวน<input name="count" type="number" min="0" value="100" required></label>
+                <button class="button button-success" type="submit">เพิ่มข้อมูล</button>
+            </form>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                    <tr><th>#</th><th>ปี</th><th>จังหวัด</th><th>อำเภอ</th><th>พื้นที่</th><th>อายุ</th><th>เพศ</th><th>จำนวน (คน)</th><th>จัดการ</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="record, status : ${dashboard.displayedRecords}">
+                        <td th:text="${status.count}">1</td>
+                        <td th:text="${record.year}">2567</td>
+                        <td th:text="${record.province}">นนทบุรี</td>
+                        <td th:text="${record.district}">อำเภอ</td>
+                        <td th:text="${record.area}">พื้นที่</td>
+                        <td th:text="${record.age}">อายุ</td>
+                        <td th:text="${record.sex}" th:class="${record.sex == 'ชาย' ? 'male' : 'female'}">เพศ</td>
+                        <td th:text="${#numbers.formatInteger(record.count, 1, 'COMMA')}">0</td>
+                        <td>
+                            <form method="post" th:action="@{/records/{id}/delete(id=${record.id})}"
+                                  onsubmit="return confirm('ต้องการลบรายการนี้ใช่หรือไม่?');">
+                                <input type="hidden" name="filterQuery" th:value="${filter.query}">
+                                <input type="hidden" name="filterYear" th:value="${filter.year}">
+                                <input type="hidden" name="filterDistrict" th:value="${filter.district}">
+                                <input type="hidden" name="filterArea" th:value="${filter.area}">
+                                <input type="hidden" name="filterSex" th:value="${filter.sex}">
+                                <input type="hidden" name="filterLimit" th:value="${filter.limit}">
+                                <button class="button button-delete" type="submit">ลบ</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(dashboard.displayedRecords)}">
+                        <td colspan="9" class="empty-state">ไม่พบข้อมูล</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="table-count">
+                แสดง <strong th:text="${#numbers.formatInteger(#lists.size(dashboard.displayedRecords), 1, 'COMMA')}">0</strong>
+                จาก <strong th:text="${#numbers.formatInteger(dashboard.filteredCount, 1, 'COMMA')}">0</strong> รายการ
+            </p>
+        </section>
+    </section>
+</main>
+</body>
+</html>
